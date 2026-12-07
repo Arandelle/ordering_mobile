@@ -301,11 +301,14 @@ function OrderCard({
 
         {hasActions && (
           <View className="flex-row flex-wrap items-center justify-end gap-2.5">
-            {state?.isCompleted && !state?.needsReview && (
-              <View className="min-h-10 flex-row items-center gap-1.5 rounded-md bg-amber-50 px-4">
-                <Ionicons name="star" size={14} color="#f59e0b" />
-                <Text className="text-[13px] font-bold text-amber-700">Reviewed</Text>
-              </View>
+            {state?.hasReview && (
+              <ActionButton
+                label="Edit Review"
+                icon="create-outline"
+                variant="secondary"
+                disabled={disableActions}
+                onPress={() => router.push(`pages/review/${order._id}`)}
+              />
             )}
 
             {state?.canCancel && (

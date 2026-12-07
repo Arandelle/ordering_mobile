@@ -1,6 +1,12 @@
 import { apiClient } from '@/lib/apiClient';
 import { CreateOrderResponse, OrderType, OrdersApiResponse } from '@/types/orders.type';
-import { SubmitReviewPayload, SubmitReviewResponse } from '@/types/review.type';
+import {
+  EditReviewPayload,
+  EditReviewResponse,
+  OrderReviewResponse,
+  SubmitReviewPayload,
+  SubmitReviewResponse,
+} from '@/types/review.type';
 
 type OrdersResponseLike =
   | OrdersApiResponse
@@ -117,6 +123,17 @@ export async function submitOrderReview(
     `/customer/orders/${orderId}/review`,
     payload,
   );
+}
+
+export async function getOrderReview(orderId: string): Promise<OrderReviewResponse> {
+  return apiClient.get<OrderReviewResponse>(`/customer/orders/${orderId}/review`);
+}
+
+export async function editOrderReview(
+  reviewId: string,
+  payload: EditReviewPayload,
+): Promise<EditReviewResponse> {
+  return apiClient.patch<EditReviewResponse>(`/customer/reviews/${reviewId}`, payload);
 }
 
 export async function createMayaCheckoutForOrder(orderId: string): Promise<CreateOrderResponse> {

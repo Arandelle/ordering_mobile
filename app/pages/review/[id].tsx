@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { useOrder, useSubmitReview } from '@/hooks/useOrders';
-import { ItemReviewInput } from '@/types/review.type';
+import { useOrder, useSubmitReview, useGetOrderReview, useEditReview } from '@/hooks/useOrders';
+import { ItemReviewInput, ItemReviewEditInput } from '@/types/review.type';
 import { DynamicImage, Icon, Input } from '@/components/ui';
 
 const BRAND = '#e13e00';
@@ -55,32 +55,52 @@ export default function OrderReview() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const orderId = Array.isArray(id) ? id[0] : id;
-  const { data: order, isLoading } = useOrder(orderId);
+  const { data: order, isLoading: orderLoading } = useOrder(orderId);
   const submitReview = useSubmitReview(orderId);
+  const editReview = useEditReview();
+
+  const isEditMode = !!order?.isReviewed;
+
+  const { data: existingReview, isLoading: reviewLoading } = useGetOrderReview(
+    orderId,
+    isEditMode,
+  );
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [itemRatings, setItemRatings] = useState<ItemReviewState>({});
+  const [initialized, setInitialized] = useState(false);
+
+  // Pre-fill from existing review when in edit mode
+  if (isEditMode && existingReview && !initialized) {
+    setRating(existingReview.rating);
+    setComment(existingReview.comment ?? '');
+    setIsAnonymous(existingReview.isAnonymous);
+
+    const initial: ItemReviewState = {};
+    for (const ir of existingReview.itemReviews) {
+      if (ir.productId) {
+        initial[ir.productId] = {
+          rating: ir.rating ?? null,
+          comment: ir.comment ?? '',
+        };
+      }
+    }
+    // Ensure every order item has an entry
+    if (order) {
+      for (const item of order.items) {
+        if (!initial[item.productId]) {
+          initial[item.productId] = { rating: null, comment: '' };
+        }
+      }
+    }
+    setItemRatings(initial);
+    setInitialized(true);
+  }
 
   const referenceNumber = order?.paymentInfo.referenceNumber ?? order?._id ?? '';
-
-  const itemReviews = useMemo<ItemReviewInput[]>(() => {
-    if (!order) return [];
-
-    return order.items
-      .map((item) => {
-        const itemReview = itemRatings[item.productId];
-
-        return {
-          productId: item.productId,
-          name: item.name,
-          image: item.image ?? null,
-          rating: itemReview?.rating ?? null,
-          comment: itemReview?.comment?.trim() || null,
-        };
-      })
-      .filter((itemReview) => itemReview.rating !== null || itemReview.comment);
-  }, [itemRatings, order]);
+  const isProcessing = submitReview.isPending || editReview.isPending;
 
   const handleItemRatingChange = (productId: string, nextRating: number) => {
     setItemRatings((current) => ({
@@ -110,29 +130,80 @@ export default function OrderReview() {
       return;
     }
 
-    try {
-      await submitReview.mutateAsync({
-        rating,
-        comment: comment.trim() || undefined,
-        itemReviews,
-      });
+    if (isEditMode && existingReview) {
+      const itemReviews: ItemReviewEditInput[] = order.items
+        .map((item) => {
+          const ir = itemRatings[item.productId];
+          return {
+            productId: item.productId,
+            rating: ir?.rating ?? null,
+            comment: ir?.comment?.trim() || null,
+          };
+        })
+        .filter((ir) => ir.rating !== null || ir.comment !== null);
 
-      Alert.alert('Review submitted', 'Thank you for sharing your feedback.', [
-        {
-          text: 'Done',
-          onPress: () => router.replace(`pages/orders/${orderId}`),
-        },
-      ]);
-    } catch (error) {
-      Alert.alert('Review failed', getErrorMessage(error));
+      try {
+        await editReview.mutateAsync({
+          reviewId: existingReview._id,
+          payload: {
+            rating,
+            comment: comment.trim() || null,
+            isAnonymous,
+            itemReviews,
+          },
+          orderId,
+        });
+
+        Alert.alert('Review updated', 'Your review has been updated successfully.', [
+          {
+            text: 'Done',
+            onPress: () => router.back(),
+          },
+        ]);
+      } catch (error) {
+        Alert.alert('Update failed', getErrorMessage(error));
+      }
+    } else {
+      const itemReviews: ItemReviewInput[] = order.items
+        .map((item) => {
+          const itemReview = itemRatings[item.productId];
+          return {
+            productId: item.productId,
+            name: item.name,
+            image: item.image ?? null,
+            rating: itemReview?.rating ?? null,
+            comment: itemReview?.comment?.trim() || null,
+          };
+        })
+        .filter((itemReview) => itemReview.rating !== null || itemReview.comment);
+
+      try {
+        await submitReview.mutateAsync({
+          rating,
+          comment: comment.trim() || undefined,
+          isAnonymous,
+          itemReviews,
+        });
+
+        Alert.alert('Review submitted', 'Thank you for sharing your feedback.', [
+          {
+            text: 'Done',
+            onPress: () => router.replace(`pages/orders/${orderId}`),
+          },
+        ]);
+      } catch (error) {
+        Alert.alert('Review failed', getErrorMessage(error));
+      }
     }
   };
+
+  const isLoading = orderLoading || (isEditMode && reviewLoading);
 
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50">
         <ActivityIndicator color={BRAND} />
-        <Text>Loading please wait...</Text>
+        <Text className="mt-2 text-sm text-gray-400">Loading please wait...</Text>
       </View>
     );
   }
@@ -158,8 +229,16 @@ export default function OrderReview() {
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}>
       <View className="mb-5">
-        <Text className="text-2xl font-extrabold text-gray-950">Rate your experience</Text>
+        <Text className="text-2xl font-extrabold text-gray-950">
+          {isEditMode ? 'Edit Your Review' : 'Rate your experience'}
+        </Text>
         <Text className="mt-1 text-sm text-gray-500">{referenceNumber}</Text>
+        {isEditMode && existingReview && (
+          <Text className="mt-1 text-xs text-gray-400">
+            Originally reviewed on{' '}
+            {new Date(existingReview.createdAt).toLocaleDateString()}
+          </Text>
+        )}
       </View>
 
       <View className="mb-4 rounded-md border border-gray-100 bg-white p-4">
@@ -176,6 +255,25 @@ export default function OrderReview() {
           maxLength={500}
           className="h-40 items-start"
         />
+
+        {/* Anonymous toggle */}
+        <TouchableOpacity
+          className="mt-3 flex-row items-center gap-2"
+          activeOpacity={0.7}
+          onPress={() => setIsAnonymous((prev) => !prev)}>
+          <View
+            className={`h-5 w-5 items-center justify-center rounded border ${
+              isAnonymous ? 'border-[#e13e00] bg-[#e13e00]' : 'border-gray-300 bg-white'
+            }`}>
+            {isAnonymous && <Icon name="checkmark" size={12} color="#fff" iconSet="ionicons" />}
+          </View>
+          <Text className="text-sm text-gray-700">Post anonymously</Text>
+        </TouchableOpacity>
+        {isAnonymous && (
+          <Text className="ml-7 mt-0.5 text-xs text-gray-400">
+            Your name will be hidden from other customers
+          </Text>
+        )}
       </View>
 
       <View className="mb-4 rounded-md border border-gray-100 bg-white p-4">
@@ -236,13 +334,19 @@ export default function OrderReview() {
 
       <TouchableOpacity
         className={`min-h-12 items-center justify-center rounded-md bg-[#e13e00] ${
-          submitReview.isPending || rating < 1 ? 'opacity-[0.65]' : ''
+          isProcessing || rating < 1 ? 'opacity-[0.65]' : ''
         }`}
         activeOpacity={0.85}
-        disabled={submitReview.isPending || rating < 1}
+        disabled={isProcessing || rating < 1}
         onPress={handleSubmit}>
         <Text className="text-[15px] font-bold text-white">
-          {submitReview.isPending ? 'Submitting...' : 'Submit Review'}
+          {isProcessing
+            ? isEditMode
+              ? 'Updating...'
+              : 'Submitting...'
+            : isEditMode
+              ? 'Update Review'
+              : 'Submit Review'}
         </Text>
       </TouchableOpacity>
     </ScrollView>

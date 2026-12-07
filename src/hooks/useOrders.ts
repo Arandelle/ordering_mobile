@@ -8,10 +8,12 @@ import {
 import {
   cancelCustomerOrder,
   createMayaCheckoutForOrder,
+  editOrderReview,
   getCustomerOrder,
   getCustomerOrders,
   getDeliveryFeeEstimate,
   getGuestOrder,
+  getOrderReview,
   submitOrderReview,
   getCheckoutEstimate,
   DeliveryFeeEstimateParams,
@@ -20,7 +22,13 @@ import {
   CheckoutEstimateResponse,
 } from '@/services/orders.service';
 import { CreateOrderResponse, OrderType, OrdersApiResponse, ORDER_STATUSES, OrderStatus } from '@/types/orders.type';
-import { SubmitReviewPayload, SubmitReviewResponse } from '@/types/review.type';
+import {
+  EditReviewPayload,
+  EditReviewResponse,
+  OrderReviewResponse,
+  SubmitReviewPayload,
+  SubmitReviewResponse,
+} from '@/types/review.type';
 
 const ORDERS_PAGE_SIZE = 20;
 const ACTIVE_ORDER_REFETCH_INTERVAL_MS = 10_000;
@@ -138,6 +146,35 @@ export function useSubmitReview(orderId?: string) {
       }
       void queryClient.invalidateQueries({ queryKey: ['orders-infinite'] });
       void queryClient.invalidateQueries({ queryKey: ['order-summary'] });
+    },
+  });
+}
+
+const orderReviewKeys = {
+  detail: (orderId: string) => ['orderReview', orderId] as const,
+};
+
+export function useGetOrderReview(orderId?: string, enabled?: boolean) {
+  return useQuery<OrderReviewResponse, Error>({
+    queryKey: orderReviewKeys.detail(orderId ?? ''),
+    queryFn: () => getOrderReview(orderId ?? ''),
+    enabled: (enabled ?? true) && Boolean(orderId),
+    staleTime: 30_000,
+    retry: 1,
+  });
+}
+
+export function useEditReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation<EditReviewResponse, Error, { reviewId: string; payload: EditReviewPayload; orderId?: string }>({
+    mutationFn: ({ reviewId, payload }) => editOrderReview(reviewId, payload),
+    onSuccess: (_data, variables) => {
+      if (variables.orderId) {
+        void queryClient.invalidateQueries({ queryKey: orderReviewKeys.detail(variables.orderId) });
+        void queryClient.invalidateQueries({ queryKey: ['order-detail', variables.orderId] });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['orders-infinite'] });
     },
   });
 }
