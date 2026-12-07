@@ -21,6 +21,7 @@ interface CartContextType {
   addToCart: (item: CartItem) => void;
   removeFromCart: (cartKey: string) => void;
   updateQuantity: (cartKey: string, quantity: number) => void;
+  updateCartItem: (oldCartKey: string, newItem: CartItem) => void;
   clearCart: () => Promise<void>;
   totalProducts: number;
   totalItems: number;
@@ -234,6 +235,31 @@ export const CartProvider: React.FC<{
     [removeFromCart],
   );
 
+  /**
+   * Replace an existing cart item atomically (used for editing modifiers).
+   * Removes the old item by its cart key and adds the new item in one pass.
+   * Preserves selection state — the new cart key is automatically selected.
+   */
+  const updateCartItem = useCallback(
+    (oldCartKey: string, newItem: CartItem) => {
+      const newCartKey = getCartKey(newItem);
+
+      setCartItems((prev) => {
+        const filtered = prev.filter((item) => getCartKey(item) !== oldCartKey);
+        return [...filtered, newItem];
+      });
+
+      setSelectedItemIds((prev) => {
+        if (!prev.has(oldCartKey)) return prev;
+        const next = new Set(prev);
+        next.delete(oldCartKey);
+        next.add(newCartKey);
+        return next;
+      });
+    },
+    [],
+  );
+
   const clearCart = useCallback(async () => {
     setCartItems([]);
     setSelectedItemIds(new Set());
@@ -324,6 +350,7 @@ export const CartProvider: React.FC<{
         addToCart,
         removeFromCart,
         updateQuantity,
+        updateCartItem,
         clearCart,
         totalProducts,
         totalItems,

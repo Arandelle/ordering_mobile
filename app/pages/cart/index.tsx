@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { SectionList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCart, getCartKey } from '@/context/CartContext';
 import { CartItem } from '@/types/menu-types';
 import { formatMoney } from '@/helper/formatter';
@@ -10,6 +11,8 @@ import { UndoBanner } from '@/components/UndoBanner';
 import { useUndo } from '@/hooks/useUndo';
 import { CartItemCard } from '@/screens/cart/CartItemCard';
 import { Icon } from '@/components/ui/Icon';
+
+const CART_EDIT_KEY = 'cart_edit_state';
 
 // Bottom tab bar height — matches tabBarStyle padding in app/(tabs)/_layout.tsx
 const TAB_BAR_HEIGHT = 72;
@@ -69,6 +72,20 @@ export default function CartScreen() {
     }
     undo();
   };
+
+  const handleEdit = useCallback(async (item: CartItem) => {
+    const cartKey = getCartKey(item);
+    await AsyncStorage.setItem(
+      CART_EDIT_KEY,
+      JSON.stringify({
+        productId: item._id,
+        modifierSelections: item.modifierSelections ?? [],
+        quantity: item.quantity,
+        cartKeyToRemove: cartKey,
+      }),
+    );
+    router.push(`/pages/product/${item._id}?edit=true`);
+  }, []);
 
   const handleSwipeOpen = (close: () => void) => {
     if (openCloseRef.current) {
@@ -147,6 +164,7 @@ export default function CartScreen() {
               onToggleSelect={() => toggleItemSelection(getCartKey(item))}
               onSwipeOpen={handleSwipeOpen}
               onRemove={handleRemove}
+              onEdit={handleEdit}
               isLast={index === section.data.length - 1}
             />
           )}

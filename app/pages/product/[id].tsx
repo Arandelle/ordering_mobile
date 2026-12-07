@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Animated,
   Dimensions,
@@ -30,7 +31,7 @@ import { StockBadge } from '@/components/home/StockBadge';
 import { StoreClosedOverlay } from '@/components/home/StoreClosedOverLay';
 import { BranchSelector } from '@/components/home/BranchSelector';
 import { ModifierGroup, ModifierItem, IncludedItem } from '@/types/products.type';
-import { ModifierSelection, ModifierSelectionItem } from '@/types/menu-types';
+import { CartItem, ModifierSelection, ModifierSelectionItem } from '@/types/menu-types';
 import { authClient } from '@/lib/auth-client';
 import { useFavouriteToggle } from '@/hooks/useFavourites';
 import BottomSheet from '@/components/BottomSheet';
@@ -340,7 +341,8 @@ export default function ProductDetailsPage() {
   const branchId = selectedBranch?._id;
   const hasBranch = !!branchId;
 
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
+  const isEditMode = edit === 'true';
   const { data: response, isLoading } = useProduct(id, branchId);
   const product = response?.data as BranchProduct | undefined;
 
@@ -350,7 +352,31 @@ export default function ProductDetailsPage() {
   const isStoreClosed = storeStatus ? !storeStatus.isOpen : false;
   const storeClosedMessage = storeStatus && !storeStatus.isOpen ? storeStatus.message : '';
 
-  const { addToCart, totalItems } = useCart();
+  const { addToCart, updateCartItem, totalItems } = useCart();
+
+  // ── Edit mode state ────────────────────────────────────────────────────────
+  const [editState, setEditState] = useState<{
+    modifierSelections?: ModifierSelection[];
+    quantity?: number;
+    cartKeyToRemove?: string;
+  } | null>(null);
+
+  // Load edit state from AsyncStorage when in edit mode
+  useEffect(() => {
+    if (!isEditMode || !id) return;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem('cart_edit_state');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.productId !== id) return;
+        await AsyncStorage.removeItem('cart_edit_state');
+        setEditState(parsed);
+      } catch (err) {
+        console.error('[ProductPage] Failed to restore edit state:', err);
+      }
+    })();
+  }, [isEditMode, id]);
 
   // ── Favourites ──────────────────────────────────────────────────────────
   const { data: session } = authClient.useSession();
@@ -409,6 +435,25 @@ export default function ProductDetailsPage() {
       return changed ? next : prev;
     });
   }, [product?._id]);
+
+  // Restore modifier selections and quantity when editing a cart item
+  useEffect(() => {
+    if (!editState || !product?.modifierGroups) return;
+
+    setQuantity(editState.quantity ?? 1);
+
+    if (editState.modifierSelections && editState.modifierSelections.length > 0) {
+      const restored = new Map<string, Map<string, number>>();
+      for (const selection of editState.modifierSelections) {
+        const groupMap = new Map<string, number>();
+        for (const item of selection.items) {
+          groupMap.set(item.productId, item.quantity);
+        }
+        restored.set(selection.groupId, groupMap);
+      }
+      setModifierQuantities(restored);
+    }
+  }, [editState, product?._id]);
 
   // Effective settings (linked groups derive from main at runtime)
   const effectiveSettings = useMemo(
@@ -580,6 +625,12 @@ export default function ProductDetailsPage() {
     }
 
     const priceStr = totalPrice.toLocaleString('en-PH');
+    if (isEditMode) {
+      return {
+        label: `Update · ₱${priceStr}`,
+        style: 'bg-[#e13e00]',
+      };
+    }
     return {
       label: isAdded ? 'Added!' : `Add to Cart · ₱${priceStr}`,
       style: isAdded ? 'bg-green-500' : 'bg-[#e13e00]',
@@ -596,7 +647,7 @@ export default function ProductDetailsPage() {
 
     const modifierSelections = buildSelectedModifiers();
 
-    addToCart({
+    const cartItem: CartItem = {
       _id: product._id,
       name: product.name,
       price: unitPrice,
@@ -611,7 +662,15 @@ export default function ProductDetailsPage() {
         product.includedItems && product.includedItems.length > 0
           ? product.includedItems
           : undefined,
-    });
+    };
+
+    if (isEditMode && editState?.cartKeyToRemove) {
+      updateCartItem(editState.cartKeyToRemove, cartItem);
+      router.back();
+      return;
+    }
+
+    addToCart(cartItem);
 
     setIsAdded(true);
     setTimeout(() => {

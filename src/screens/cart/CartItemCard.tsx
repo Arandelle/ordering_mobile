@@ -4,7 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCart, getCartKey } from '@/context/CartContext';
 import { CartItem } from '@/types/menu-types';
 import { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -20,6 +20,7 @@ export function CartItemCard({
   onToggleSelect,
   onSwipeOpen,
   onRemove,
+  onEdit,
   isLast,
 }: {
   item: CartItem;
@@ -27,6 +28,7 @@ export function CartItemCard({
   onToggleSelect: () => void;
   onSwipeOpen: (close: () => void) => void;
   onRemove: (item: CartItem) => void;
+  onEdit?: (item: CartItem) => void;
   isLast: boolean;
 }) {
   const { updateQuantity } = useCart();
@@ -88,8 +90,13 @@ export function CartItemCard({
               </View>
 
               {item.modifierSelections && item.modifierSelections.length > 0 && (
-                <View className="mt-1.5">
+                <View className="mt-1.5 flex-row items-center gap-2">
                   <ModifierSummary modifiers={item.modifierSelections} />
+                  {onEdit && (
+                    <TouchableOpacity onPress={() => onEdit(item)} activeOpacity={0.7}>
+                      <Icon name="Pencil" size={14} color="#e13e00" />
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
 
