@@ -17,6 +17,7 @@ type OrdersResponseLike =
 type OrdersQueryParams = {
   page?: number;
   limit?: number;
+  status?: string | string[];
 };
 
 const emptyPagination: OrdersApiResponse['pagination'] = {
@@ -39,15 +40,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function buildQueryString(params: OrdersQueryParams & { ref?: string }) {
-  const filtered = Object.entries(params).filter(
-    ([, value]) => value !== undefined && value !== null && value !== '',
-  );
+  const searchParams = new URLSearchParams();
 
-  if (!filtered.length) return '';
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        searchParams.append(key, String(item));
+      }
+    } else {
+      searchParams.set(key, String(value));
+    }
+  }
 
-  return `?${new URLSearchParams(
-    filtered.map(([key, value]) => [key, String(value)]),
-  ).toString()}`;
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : '';
 }
 
 function normalizeOrdersResponse(response: OrdersResponseLike): OrdersApiResponse {

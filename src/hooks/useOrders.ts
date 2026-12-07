@@ -55,6 +55,7 @@ type UseOrdersParams =
   | {
       userType: 'customer';
       enabled?: boolean;
+      status?: string[];
     }
   | {
       userType: 'guest';
@@ -64,6 +65,7 @@ type UseOrdersParams =
 
 export function useOrders(params: UseOrdersParams) {
   const enabled = params.enabled ?? true;
+  const statusFilter = params.userType === 'customer' ? params.status : undefined;
 
   return useInfiniteQuery<
     OrdersApiResponse,
@@ -74,11 +76,11 @@ export function useOrders(params: UseOrdersParams) {
   >({
     queryKey:
       params.userType === 'customer'
-        ? ['orders-infinite', 'customer']
+        ? ['orders-infinite', 'customer', statusFilter]
         : ['orders-infinite', 'guest', params.referenceNumber.trim()],
     queryFn: ({ pageParam }) =>
       params.userType === 'customer'
-        ? getCustomerOrders({ page: pageParam, limit: ORDERS_PAGE_SIZE })
+        ? getCustomerOrders({ page: pageParam, limit: ORDERS_PAGE_SIZE, status: statusFilter })
         : getGuestOrder(params.referenceNumber, { page: pageParam, limit: ORDERS_PAGE_SIZE }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {

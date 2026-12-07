@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
+  ScrollView,
   Text,
   TouchableOpacity,
   ToastAndroid,
@@ -22,7 +23,7 @@ import { authClient } from '@/lib/auth-client';
 import { useCancelOrder, useCreateMayaCheckout, useOrders } from '@/hooks/useOrders';
 import { useCart } from '@/context/CartContext';
 import { formatDate } from '@/helper/formatter/formateDate';
-import { ORDER_STATUSES } from '@/types/orders.type';
+import { ORDER_STATUSES, OrderStatus } from '@/types/orders.type';
 import { OrderType } from '@/types/orders.type';
 import { CartItem, ModifierSelection } from '@/types/menu-types';
 
@@ -37,11 +38,33 @@ import DynamicImage from '@/components/ui/DynamicImage';
 
 const BRAND = '#e13e00';
 
-const ACTIVE_ORDER_STATUSES = new Set<string>([
-  ORDER_STATUSES.PENDING,
-  ORDER_STATUSES.PREPARING,
-  ORDER_STATUSES.READY_FOR_PICKUP,
-]);
+type FilterTab = {
+  key: string;
+  label: string;
+  statuses?: OrderStatus[];
+};
+
+const FILTER_TABS: FilterTab[] = [
+  { key: 'all', label: 'All' },
+  {
+    key: 'pending',
+    label: 'Pending',
+    statuses: [ORDER_STATUSES.PENDING_PAYMENT, ORDER_STATUSES.PENDING],
+  },
+  { key: ORDER_STATUSES.CONFIRMED, label: 'Confirmed' },
+  { key: ORDER_STATUSES.PREPARING, label: 'Preparing' },
+  {
+    key: 'to_receive',
+    label: 'To receive',
+    statuses: [ORDER_STATUSES.DISPATCH, ORDER_STATUSES.READY_FOR_PICKUP],
+  },
+  { key: ORDER_STATUSES.COMPLETED, label: 'Completed' },
+  {
+    key: 'cancelled',
+    label: 'Cancelled',
+    statuses: [ORDER_STATUSES.CANCELLED, ORDER_STATUSES.FAILED, ORDER_STATUSES.EXPIRED],
+  },
+];
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -453,6 +476,7 @@ export default function Orders() {
   const pulse = usePulse();
   const [referenceNumber, setReferenceNumber] = useState('');
   const [submittedReference, setSubmittedReference] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
   const [orderToCancel, setOrderToCancel] = useState<OrderType | null>(null);
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   const [checkingPaymentOrderId, setCheckingPaymentOrderId] = useState<string | null>(null);
@@ -461,9 +485,16 @@ export default function Orders() {
   const createMayaCheckout = useCreateMayaCheckout();
   const { addToCart } = useCart();
 
+  const activeFilterStatuses = useMemo(() => {
+    if (activeTab === 'all') return undefined;
+    const tab = FILTER_TABS.find((t) => t.key === activeTab);
+    return tab?.statuses ?? [activeTab as OrderStatus];
+  }, [activeTab]);
+
   const customerOrders = useOrders({
     userType: 'customer',
     enabled: isAuthenticated,
+    status: activeFilterStatuses,
   });
   const guestOrders = useOrders({
     userType: 'guest',
@@ -478,26 +509,8 @@ export default function Orders() {
   }, [activeQuery.data?.pages]);
 
   const listData = useMemo<OrderListItem[]>(() => {
-    if (!isAuthenticated) {
-      return orders.map((order) => ({ type: 'order', order }));
-    }
-
-    const active = orders.filter((order) => ACTIVE_ORDER_STATUSES.has(order.status));
-    const past = orders.filter((order) => !ACTIVE_ORDER_STATUSES.has(order.status));
-    const result: OrderListItem[] = [];
-
-    if (active.length > 0) {
-      result.push({ type: 'header', title: 'Active', count: active.length });
-      active.forEach((order) => result.push({ type: 'order', order }));
-    }
-
-    if (past.length > 0) {
-      result.push({ type: 'header', title: 'Past', count: past.length });
-      past.forEach((order) => result.push({ type: 'order', order }));
-    }
-
-    return result;
-  }, [isAuthenticated, orders]);
+    return orders.map((order) => ({ type: 'order' as const, order }));
+  }, [orders]);
 
   const handleSearch = () => {
     setSubmittedReference(referenceNumber.trim());
@@ -651,6 +664,36 @@ export default function Orders() {
                   disabled={!referenceNumber.trim()}>
                   <Text className="text-[15px] font-bold text-white">Search Order</Text>
                 </TouchableOpacity>
+              </View>
+            )}
+
+            {isAuthenticated && (
+              <View className="mb-3 -mx-5">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerClassName="px-5 gap-2"
+                  className="bg-gray-50">
+                  {FILTER_TABS.map((tab) => {
+                    const isActive = activeTab === tab.key;
+                    return (
+                      <TouchableOpacity
+                        key={tab.key}
+                        className={`rounded-full px-4 py-2 ${
+                          isActive ? 'bg-[#e13e00]' : 'border border-gray-200 bg-white'
+                        }`}
+                        activeOpacity={0.7}
+                        onPress={() => setActiveTab(tab.key)}>
+                        <Text
+                          className={`text-xs font-bold ${
+                            isActive ? 'text-white' : 'text-gray-600'
+                          }`}>
+                          {tab.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
               </View>
             )}
 
