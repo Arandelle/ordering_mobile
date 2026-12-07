@@ -24,6 +24,8 @@ import { BranchProduct } from '@/hooks/useProducts';
 import { STOCK_STATUSES } from '@/types/inventories.type';
 import { StockBadge } from './StockBadge';
 import { StoreClosedOverlay } from './StoreClosedOverLay';
+import { getProductBadges } from '@/helper/getProductBadges';
+import { ProductBadgeRibbon } from './ProductBadgeRibbon';
 import { DynamicImage } from '@/components/ui/DynamicImage';
 import { authClient } from '@/lib/auth-client';
 import { useMembershipStatus } from '@/hooks/useMembership';
@@ -114,6 +116,25 @@ const ProductCard = React.memo(
             containerStyle={{ width: '100%', height: '100%' }}
             imageClassName="rounded-t-lg"
           />
+
+          {/* Product badges — ribbon style, flush left */}
+          {(() => {
+            const badges = getProductBadges({
+              isPopular: item.isPopular,
+              isComingSoon: item.isComingSoon === true,
+              isOnlineExclusive: item.isOnlineExclusive === true,
+              goLiveDate: item.goLiveDate,
+              createdAt: item.createdAt,
+            });
+            if (badges.length === 0) return null;
+            return (
+              <View className="absolute left-0 top-2 z-20 gap-1">
+                {badges.map((badge) => (
+                  <ProductBadgeRibbon key={badge.label} badge={badge} />
+                ))}
+              </View>
+            );
+          })()}
 
           {/* Stock overlay — only when branch is selected */}
           {hasBranch && <StockBadge status={status} quantity={quantity} />}
