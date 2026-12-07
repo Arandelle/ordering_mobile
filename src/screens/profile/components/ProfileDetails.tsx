@@ -110,7 +110,7 @@ export function ProfileDetails({
             onPress={onSave}
             loading={{ isLoading: loadingAction === 'profile', text: 'Saving...' }}
             disabled={isBusy}
-            icon={{ name: 'save', size: 16 }}
+            icon={{ name: 'Save', size: 16 }}
           />
         </View>
       </View>
