@@ -157,6 +157,9 @@ export const DynamicImage = forwardRef<View, DynamicImageProps>(
           accessibilityLabel={alt}
           resizeMode={resizeMode}
           style={[
+            containerStyle
+              ? { width: containerStyle.width, height: containerStyle.height }
+              : undefined,
             { opacity: isLoaded ? 1 : 0 },
             style as ImageStyle,
           ]}

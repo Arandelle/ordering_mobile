@@ -20,6 +20,10 @@ interface ProductParams {
   status?: string;
   productType?: string;
   categoryName?: string;
+  isPopular?: string;
+  activeOnly?: boolean;
+  isComingSoon?: string;
+  isOnlineExclusive?: string;
   enabled?: boolean;
 }
 
@@ -100,5 +104,17 @@ export const useProduct = (id: string, branchId?: string | undefined) => {
     queryKey: ["products", id, branchId], // ['products', '123'] is different from ['products', '456']
     queryFn: () => apiClient.get<SpecificProductResponse>(`/products/${id}${buildQueryString({branchId})}`),
     enabled: !!id, // Only run query if ID exists
+  });
+};
+
+export const useProducts = (params?: Omit<ProductParams, 'enabled'> & { enabled?: boolean }) => {
+  const { enabled = true, ...queryParams } = params ?? {};
+
+  return useQuery<ProductResponse, Error>({
+    queryKey: ["products", queryParams],
+    queryFn: () =>
+      apiClient.get<ProductResponse>(`/products${buildQueryString(queryParams)}`),
+    staleTime: 120_000,
+    enabled,
   });
 };
