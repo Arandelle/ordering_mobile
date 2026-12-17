@@ -5,6 +5,7 @@ import {
   Animated,
   Dimensions,
   FlatList,
+  LayoutChangeEvent,
   RefreshControl,
   Text,
   TouchableOpacity,
@@ -19,6 +20,7 @@ import { BranchSelector } from './BranchSelector';
 import { BranchProduct } from '@/hooks/useProducts';
 import CategoryOpener from './CategoryOpener';
 import ProductCardV2 from './ProductCardV2';
+import PromoPopup from './PromoPopup';
 import type { Category } from '@/types/categories.type';
 import { useCategories } from '@/hooks/useCategories';
 import { useSettings } from '@/hooks/useSettings';
@@ -449,10 +451,6 @@ const ProductList = ({
 
   const useGroupedRendering = groupedProducts !== null && groupedProducts.length > 0;
 
-  const unifiedData: UnifiedItem[] = useGroupedRendering
-    ? listData
-    : flatProducts;
-
   const unifiedKeyExtractor = useCallback(
     (item: UnifiedItem, index: number) => {
       if ('type' in item) {
@@ -466,6 +464,33 @@ const ProductList = ({
     },
     []
   );
+
+  // Convert flat products into ListItem format when feature card is needed
+  const flatAsListItems = useMemo<ListItem[]>(() => {
+    if (useGroupedRendering || flatProducts.length < 3) return [];
+    const items: ListItem[] = [];
+    // First product as feature
+    items.push({ type: 'feature', product: flatProducts[0] });
+    // Remaining in pairs
+    for (let i = 1; i < flatProducts.length; i += 2) {
+      items.push({
+        type: 'row',
+        left: flatProducts[i],
+        right: flatProducts[i + 1],
+      });
+    }
+    return items;
+  }, [useGroupedRendering, flatProducts]);
+
+  const hasFlatFeature = !useGroupedRendering && flatProducts.length >= 3;
+
+  const finalData: UnifiedItem[] = useGroupedRendering
+    ? listData
+    : hasFlatFeature
+      ? flatAsListItems
+      : flatProducts;
+
+  const finalUseGrouped = useGroupedRendering || hasFlatFeature;
 
   const unifiedRenderItem = useCallback(
     ({ item, index }: { item: UnifiedItem; index: number }) => {
@@ -486,8 +511,13 @@ const ProductList = ({
   // Track scroll to show sticky categories after scrolling past header
   const scrollY = useRef(new Animated.Value(0)).current;
   const [isSticky, setIsSticky] = useState(false);
-  // Approximate header height: hero (~300) + recommendations (~180) + branch selector (~60) + section header (~50) ≈ 590
-  const STICKY_THRESHOLD = showFavourites ? 0 : isSearchActive ? 0 : 500;
+  const [headerHeight, setHeaderHeight] = useState(0);
+
+  const onHeaderLayout = useCallback((e: LayoutChangeEvent) => {
+    setHeaderHeight(e.nativeEvent.layout.height);
+  }, []);
+
+  const stickyThreshold = showFavourites || isSearchActive ? 0 : headerHeight;
 
   const handleScroll = useMemo(
     () =>
@@ -495,10 +525,10 @@ const ProductList = ({
         useNativeDriver: false,
         listener: (event: any) => {
           const y = event.nativeEvent.contentOffset.y;
-          setIsSticky(y > STICKY_THRESHOLD);
+          setIsSticky(y > stickyThreshold);
         },
       }),
-    [scrollY, STICKY_THRESHOLD]
+    [scrollY, stickyThreshold]
   );
 
   return (
@@ -520,18 +550,18 @@ const ProductList = ({
       )}
 
       <FlatList
-        key={useGroupedRendering ? 'grouped' : 'flat'}
+        key={finalUseGrouped ? 'grouped' : 'flat'}
         ref={flatListRef}
-        data={unifiedData}
+        data={finalData}
         keyExtractor={unifiedKeyExtractor}
-        numColumns={useGroupedRendering ? 1 : 2}
+        numColumns={finalUseGrouped ? 1 : 2}
         columnWrapperStyle={
-          useGroupedRendering
+          finalUseGrouped
             ? undefined
             : { gap: COLUMN_GAP, paddingHorizontal: HORIZONTAL_PADDING }
         }
         contentContainerStyle={{
-          gap: useGroupedRendering ? 8 : 10,
+          gap: finalUseGrouped ? 8 : 10,
           paddingTop: 0,
           paddingBottom: insets.bottom + 80,
           backgroundColor: '#f9f5f2',
@@ -542,7 +572,7 @@ const ProductList = ({
         onScroll={handleScroll}
         scrollEventThrottle={16}
         ListHeaderComponent={
-          <>
+          <View onLayout={onHeaderLayout}>
             {!showFavourites && (
               <HeroBanner
                 onOrderNow={scrollToCategories}
@@ -563,7 +593,7 @@ const ProductList = ({
               />
             )}
             {sectionHeader}
-          </>
+          </View>
         }
         refreshControl={
           <RefreshControl
@@ -588,6 +618,9 @@ const ProductList = ({
         }
         ListEmptyComponent={emptyComponent}
       />
+
+      {/* Promo popup — 1hr cooldown, admin-managed via banners */}
+      {!showFavourites && !isSearchActive && <PromoPopup />}
     </View>
   );
 };
