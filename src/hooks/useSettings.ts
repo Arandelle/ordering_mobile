@@ -21,6 +21,7 @@ export interface SettingsType {
     isClosed: boolean; // override: mark entire store as temporarily closed
   };
   codEnabled?: boolean;
+  christmasThemeEnabled?: boolean;
 }
 
 interface SettingsResponse {

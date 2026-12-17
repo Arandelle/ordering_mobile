@@ -21,6 +21,7 @@ interface ProductCardV2Props {
   isFeature?: boolean;
   /** Card width for standard 2-col layout */
   cardWidth: number;
+  christmasEnabled?: boolean;
 }
 
 const ProductCardV2 = React.memo(
@@ -33,6 +34,7 @@ const ProductCardV2 = React.memo(
     onToggleFavourite,
     isFeature,
     cardWidth,
+    christmasEnabled,
   }: ProductCardV2Props) => {
     const router = useRouter();
     const scale = useRef(new Animated.Value(1)).current;
@@ -90,6 +92,61 @@ const ProductCardV2 = React.memo(
               alt={item.name}
               containerStyle={{ width: cardWidth, height: imageHeight }}
             />
+
+            {/* Christmas ornament */}
+            {christmasEnabled && !isUnavailable && (
+              <>
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: 16,
+                    width: 2,
+                    height: 18,
+                    backgroundColor: 'rgba(45,106,46,0.5)',
+                    zIndex: 10,
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 14,
+                    right: 10,
+                    zIndex: 10,
+                  }}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 5,
+                      backgroundColor: '#D4A843',
+                      borderTopLeftRadius: 2,
+                      borderTopRightRadius: 2,
+                      alignSelf: 'center',
+                      marginBottom: -1,
+                    }}
+                  />
+                  <View
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: 9,
+                      backgroundColor: '#C41E3A',
+                    }}>
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 3,
+                        left: 4,
+                        width: 5,
+                        height: 4,
+                        borderRadius: 3,
+                        backgroundColor: 'rgba(255,255,255,0.35)',
+                      }}
+                    />
+                  </View>
+                </View>
+              </>
+            )}
 
             {/* Badges */}
             {(() => {
@@ -215,6 +272,61 @@ const ProductCardV2 = React.memo(
             alt={item.name}
             containerStyle={{ width: cardWidth, height: cardWidth }}
           />
+
+          {/* Christmas ornament */}
+          {christmasEnabled && !isUnavailable && (
+            <>
+              <View
+                style={{
+                  position: 'absolute',
+                  top: -2,
+                  right: 16,
+                  width: 2,
+                  height: 18,
+                  backgroundColor: 'rgba(45,106,46,0.5)',
+                  zIndex: 10,
+                }}
+              />
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 14,
+                  right: 10,
+                  zIndex: 10,
+                }}>
+                <View
+                  style={{
+                    width: 6,
+                    height: 5,
+                    backgroundColor: '#D4A843',
+                    borderTopLeftRadius: 2,
+                    borderTopRightRadius: 2,
+                    alignSelf: 'center',
+                    marginBottom: -1,
+                  }}
+                />
+                <View
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    backgroundColor: '#D4A843',
+                  }}>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 3,
+                      left: 4,
+                      width: 5,
+                      height: 4,
+                      borderRadius: 3,
+                      backgroundColor: 'rgba(255,255,255,0.35)',
+                    }}
+                  />
+                </View>
+              </View>
+            </>
+          )}
 
           {/* Badges */}
           {(() => {

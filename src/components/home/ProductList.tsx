@@ -21,6 +21,9 @@ import CategoryOpener from './CategoryOpener';
 import ProductCardV2 from './ProductCardV2';
 import type { Category } from '@/types/categories.type';
 import { useCategories } from '@/hooks/useCategories';
+import { useSettings } from '@/hooks/useSettings';
+import ChristmasLights from './ChristmasLights';
+import ChristmasSnow from './ChristmasSnow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -98,6 +101,9 @@ const ProductList = ({
   const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList<UnifiedItem>>(null);
 
+  const { data: settings } = useSettings();
+  const christmasEnabled = settings?.christmasThemeEnabled ?? false;
+
   const { data: categoriesData = [] } = useCategories();
   const visibleCategories = categoriesData as Category[];
 
@@ -163,6 +169,7 @@ const ProductList = ({
         onToggleFavourite={onToggleFavourite ?? (() => {})}
         isFeature={isFeature}
         cardWidth={isFeature ? FULL_WIDTH : CARD_WIDTH}
+        christmasEnabled={christmasEnabled}
       />
     ),
     [
@@ -172,6 +179,7 @@ const ProductList = ({
       favouriteIds,
       isFavouritedFn,
       onToggleFavourite,
+      christmasEnabled,
     ]
   );
 
@@ -495,6 +503,10 @@ const ProductList = ({
 
   return (
     <View className="flex-1 bg-[#f9f5f2]">
+      {/* Christmas decorations */}
+      {christmasEnabled && <ChristmasLights />}
+      {christmasEnabled && <ChristmasSnow />}
+
       {/* Sticky category bar — appears after scrolling past header content */}
       {isSticky && (
         <View className="absolute left-0 right-0 top-0 z-20">
@@ -532,7 +544,10 @@ const ProductList = ({
         ListHeaderComponent={
           <>
             {!showFavourites && (
-              <HeroBanner onOrderNow={scrollToCategories} />
+              <HeroBanner
+                onOrderNow={scrollToCategories}
+                christmasEnabled={christmasEnabled}
+              />
             )}
             {!showFavourites && !isSearchActive && (
               <RecommendationsStrip />
