@@ -26,6 +26,7 @@ import { useCategories } from '@/hooks/useCategories';
 import { useSettings } from '@/hooks/useSettings';
 import ChristmasLights from './ChristmasLights';
 import ChristmasSnow from './ChristmasSnow';
+import GrillLineBackground from '@/components/ui/GrillLineBackground';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -533,6 +534,7 @@ const ProductList = ({
 
   return (
     <View className="flex-1 bg-[#f9f5f2]">
+      <GrillLineBackground />
       {/* Christmas decorations */}
       {christmasEnabled && <ChristmasLights />}
       {christmasEnabled && <ChristmasSnow />}
@@ -564,7 +566,7 @@ const ProductList = ({
           gap: finalUseGrouped ? 8 : 10,
           paddingTop: 0,
           paddingBottom: insets.bottom + 80,
-          backgroundColor: '#f9f5f2',
+          backgroundColor: 'transparent',
         }}
         renderItem={unifiedRenderItem}
         onEndReached={onEndReached}

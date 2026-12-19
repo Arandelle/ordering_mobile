@@ -10,6 +10,7 @@ import WalletBanner from '@/components/home/WalletBanner';
 import { authClient } from '@/lib/auth-client';
 import { useMembershipStatus } from '@/hooks/useMembership';
 import type { ActiveMembership, MembershipTier } from '@/types/membership.type';
+import GrillLineBackground from '@/components/ui/GrillLineBackground';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BANNER_HORIZONTAL_PADDING = 16;
@@ -142,10 +143,12 @@ export default function HomeScreen() {
     'Member';
 
   return (
-    <ScrollView
-      className="flex-1 bg-[#f9f5f2]"
-      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-      showsVerticalScrollIndicator={false}>
+    <View className="flex-1 bg-[#f9f5f2]">
+      <GrillLineBackground />
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        showsVerticalScrollIndicator={false}>
       {/* Section 1: Craving Banner */}
       <Banner />
 
@@ -218,6 +221,7 @@ export default function HomeScreen() {
           <Text className="text-base font-bold text-white">Browse Full Menu</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
